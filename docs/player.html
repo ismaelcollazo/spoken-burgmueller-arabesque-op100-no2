@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Spoken Music Player — Burgmüller, L'Arabesque, Op. 100 No. 2</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0 auto; max-width: 48rem; padding: 1rem 1.1rem 3rem; line-height: 1.5; color: #1a1a1a; background: #ffffff; }
+h1 { font-size: 1.55rem; line-height: 1.25; }
+h2 { font-size: 1.25rem; margin-top: 1.6rem; }
+a { color: #1a56db; }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #005fcc; outline-offset: 2px; }
+.skip-link { position: absolute; left: -999px; top: 0; background: #ffffff; color: #1a56db; padding: .6rem 1rem; z-index: 10; }
+.skip-link:focus { left: 0; }
+button { font: inherit; min-height: 3rem; padding: .55rem 1rem; border-radius: .6rem; border: 2px solid #1a1a1a; background: #ffffff; color: #1a1a1a; cursor: pointer; }
+button[aria-pressed="true"] { background: #1a56db; color: #ffffff; border-color: #1a56db; }
+button:disabled { opacity: .55; cursor: default; }
+.controls { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0; align-items: stretch; }
+.transport button { font-size: 1.2rem; font-weight: 700; min-height: 3.8rem; padding: .7rem 1.3rem; }
+#btnPlay { min-width: 8.5rem; }
+#nowPlaying { font-size: 1.2rem; font-weight: 700; margin: .6rem 0 .2rem; }
+#posText { margin: .2rem 0 .6rem; }
+#rateText { font-weight: 700; }
+input[type="range"] { width: 100%; min-height: 2.6rem; }
+.track { display: block; width: 100%; text-align: left; margin: .25rem 0; min-height: 2.8rem; }
+.track[aria-current="true"] { background: #1a56db; color: #ffffff; border-color: #1a56db; }
+.note { font-size: .95rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#readAlongPanel { border: 3px solid #1a1a1a; border-radius: .6rem; padding: 1rem 1.2rem; background: #ffffff; color: #111111; }
+#readAlongPanel.dark { background: #000000; color: #ffffff; border-color: #ffffff; box-shadow: 0 0 0 2px #1a1a1a; }
+#raTitle { font-size: 1.3em; margin: 0 0 .5rem; }
+#raBody { font-size: 1.5rem; line-height: 1.65; margin: 0; }
+#raBody.size-large { font-size: 1.9rem; }
+#raBody.size-xl { font-size: 2.4rem; }
+#raBody .cur { background: #ffe08a; color: #111111; font-weight: 700; text-decoration: underline; }
+#readAlongPanel.dark #raBody .cur { background: #ffd700; color: #000000; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#playerControls">Skip to player controls</a>
+<header>
+<h1>Spoken Music Player — Burgmüller, L'Arabesque, Opus 100, Number 2</h1>
+<p>This player holds the whole piece as a spoken edition: an introduction, measures 1 to 33, and a closing summary — one recording per section — plus the complete piece as a single recording at the end. Press Play and it plays section by section on its own, or pick any section from the list. You never leave this player: Previous section and Next section move you through the piece, and the words of each section appear in large print in the read-along panel as it plays. The player remembers where you stopped, on this device, so you can come back and resume.</p>
+</header>
+
+<main>
+<section aria-label="Player controls" id="playerControls">
+<h2 class="visually-hidden">Player controls</h2>
+<p id="nowPlaying" tabindex="-1">Nothing playing yet.</p>
+<p id="posText">Choose a section below, or press Play to start at the beginning.</p>
+<audio id="audio" preload="none"></audio>
+<label for="seek">Seek within the current section</label>
+<input type="range" id="seek" min="0" max="100" step="0.1" value="0" aria-describedby="posText">
+<div class="controls transport" role="group" aria-label="Section navigation and playback">
+<button id="btnPrev" type="button">Previous section</button>
+<button id="btnPlay" type="button">Play</button>
+<button id="btnNext" type="button">Next section</button>
+</div>
+<div class="controls" role="group" aria-label="Move within the section">
+<button id="btnBack" type="button">Back 15 seconds</button>
+<button id="btnRestart" type="button">Restart section</button>
+<button id="btnFwd" type="button">Forward 15 seconds</button>
+</div>
+<div class="controls" role="group" aria-label="Playback speed">
+<button id="btnSlower" type="button">Slower</button>
+<button id="btnFaster" type="button">Faster</button>
+</div>
+<p>Speed: <span id="rateText">1×</span> <span class="note">(Slower goes down to half speed, 0.5×; Faster up to 2×.)</span></p>
+<div class="controls" role="group" aria-label="Whole piece and voice control">
+<button id="btnFull" type="button">Play the whole piece</button>
+<button id="btnVoice" type="button" aria-pressed="false">Voice control: off</button>
+<button id="btnResume" type="button" hidden>Resume where I left off</button>
+</div>
+<p class="note" id="voiceNote">Voice control works in Chrome and Edge. Try: “play”, “next section”, “previous section”, “measure 12”, “slower”, “faster”, or “where am I”. Everything voice control does can also be done with the buttons above and the list below.</p>
+<p class="note">Keyboard: K plays or pauses, N next section, P previous section, J back 15 seconds, L forward 15 seconds. Tab moves through every control in order; the seek slider uses the arrow keys.</p>
+<div class="visually-hidden" aria-live="polite" id="live"></div>
+</section>
+
+<section aria-labelledby="raHeading">
+<h2 id="raHeading">Read along</h2>
+<div class="controls" role="group" aria-label="Read-along display">
+<button id="btnSizeStd" type="button" aria-pressed="true">Text size: standard</button>
+<button id="btnSizeLarge" type="button" aria-pressed="false">Text size: large</button>
+<button id="btnSizeXL" type="button" aria-pressed="false">Text size: extra large</button>
+<button id="btnContrast" type="button" aria-pressed="false">Light text on dark background: off</button>
+</div>
+<div id="readAlongPanel">
+<h3 id="raTitle">Read along</h3>
+<p id="raBody">The words of the section you are listening to will appear here, in large print, with the current sentence highlighted as it is spoken.</p>
+</div>
+</section>
+
+<section aria-labelledby="listHeading">
+<h2 id="listHeading">Sections of the piece</h2>
+<div id="sectionList"></div>
+<h3>The whole piece</h3>
+<div id="fullList"></div>
+</section>
+</main>
+
+<footer>
+<p class="note">Johann Friedrich Franz Burgmüller, L'Arabesque, Op. 100 No. 2 — spoken edition by Accessible Diabetes Technology Consulting. The edition passed verification against the original sheet music at zero errors. The recordings are stored with this player; your place is kept only in this browser, on this device — nothing is tracked or sent anywhere.</p>
+</footer>
+
+<script>
+"use strict";
+const DATA = {"items": [{"file": "00-Header.mp3", "title": "Introduction", "dur": 16.25, "sentences": [{"t": "L'Arabesque, Opus 100, Number 2.", "w": 5}, {"t": "by Johann Friedrich Franz Burgm\u00fcller.", "w": 5}, {"t": "For piano.", "w": 2}, {"t": "Key: A minor \u2014 no sharps or flats.", "w": 8}, {"t": "Time signature: two over four.", "w": 5}, {"t": "Tempo marking: Allegro scherzando.", "w": 4}]}, {"file": "Measure-001.mp3", "title": "Measure 1", "dur": 18.21, "sentences": [{"t": "Measure 1.", "w": 2}, {"t": "Half rest.", "w": 2}, {"t": "Piano \u2014 soft.", "w": 3}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}, {"t": "Staccato.", "w": 1}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}, {"t": "Staccato.", "w": 1}]}, {"file": "Measure-002.mp3", "title": "Measure 2", "dur": 15.81, "sentences": [{"t": "Measure 2.", "w": 2}, {"t": "Half rest.", "w": 2}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}, {"t": "Staccato.", "w": 1}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}, {"t": "Staccato.", "w": 1}]}, {"file": "Measure-003.mp3", "title": "Measure 3", "dur": 41.63, "sentences": [{"t": "Measure 3.", "w": 2}, {"t": "Piano.", "w": 1}, {"t": "Leggieremente.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "A four, sixteenth note, finger one.", "w": 6}, {"t": "B four, sixteenth note.", "w": 4}, {"t": "C five, sixteenth note.", "w": 4}, {"t": "B four, sixteenth note.", "w": 4}, {"t": "A four, eighth note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}]}, {"file": "Measure-004.mp3", "title": "Measure 4", "dur": 37.77, "sentences": [{"t": "Measure 4.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "A four, sixteenth note.", "w": 4}, {"t": "B four, sixteenth note.", "w": 4}, {"t": "C five, sixteenth note.", "w": 4}, {"t": "D five, sixteenth note.", "w": 4}, {"t": "E five, eighth note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}]}, {"file": "Measure-005.mp3", "title": "Measure 5", "dur": 40.72, "sentences": [{"t": "Measure 5.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "D five, sixteenth note, finger one.", "w": 6}, {"t": "E five, sixteenth note.", "w": 4}, {"t": "F five, sixteenth note.", "w": 4}, {"t": "G five, sixteenth note.", "w": 4}, {"t": "A five, eighth note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}, {"t": "Crescendo.", "w": 1}, {"t": "Chord: A three, D four, F four \u2014 quarter note.", "w": 10}, {"t": "Chord: A three, D four, F four \u2014 quarter note.", "w": 10}]}, {"file": "Measure-006.mp3", "title": "Measure 6", "dur": 39.51, "sentences": [{"t": "Measure 6.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "A five, sixteenth note, finger one.", "w": 6}, {"t": "B five, sixteenth note.", "w": 4}, {"t": "C six, sixteenth note.", "w": 4}, {"t": "D six, sixteenth note.", "w": 4}, {"t": "E six, eighth note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}]}, {"file": "Measure-007.mp3", "title": "Measure 7", "dur": 34.8, "sentences": [{"t": "Measure 7.", "w": 2}, {"t": "Eighth rest.", "w": 2}, {"t": "E five, eighth note, finger three.", "w": 6}, {"t": "Staccato.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "E five, eighth note.", "w": 4}, {"t": "F five, eighth note.", "w": 4}, {"t": "Chord: G three, finger one, C four, finger three, E four, finger five \u2014 quarter note.", "w": 16}, {"t": "Chord: G three, C four, E four \u2014 quarter note.", "w": 10}]}, {"file": "Measure-008.mp3", "title": "Measure 8", "dur": 26.94, "sentences": [{"t": "Measure 8.", "w": 2}, {"t": "D five, eighth note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}, {"t": "D five, quarter note.", "w": 4}, {"t": "Accented.", "w": 1}, {"t": "Tied into the next measure.", "w": 5}, {"t": "Chord: G three, B three, F four \u2014 quarter note.", "w": 10}, {"t": "Chord: G three, B three, F four \u2014 quarter note.", "w": 10}]}, {"file": "Measure-009.mp3", "title": "Measure 9", "dur": 25.82, "sentences": [{"t": "Measure 9.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "G five, eighth note.", "w": 4}, {"t": "D five, eighth note.", "w": 4}, {"t": "E five, eighth note.", "w": 4}, {"t": "Chord: G three, B three, F four \u2014 quarter note.", "w": 10}, {"t": "Chord: G three, B three, F four \u2014 quarter note.", "w": 10}]}, {"file": "Measure-010.mp3", "title": "Measure 10", "dur": 30.76, "sentences": [{"t": "Measure 10.", "w": 2}, {"t": "First ending.", "w": 2}, {"t": "C five, eighth note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}, {"t": "Sforzando \u2014 with sudden emphasis.", "w": 5}, {"t": "E five, quarter note, finger five.", "w": 6}, {"t": "Chord: C four, E four \u2014 eighth note.", "w": 8}, {"t": "Eighth rest.", "w": 2}, {"t": "E four, quarter note.", "w": 4}, {"t": "Repeat back to measure 3.", "w": 5}]}, {"file": "Measure-011.mp3", "title": "Measure 11", "dur": 19.54, "sentences": [{"t": "Measure 11.", "w": 2}, {"t": "Second ending.", "w": 2}, {"t": "C five, quarter note.", "w": 4}, {"t": "C six, eighth note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Eighth rest.", "w": 2}, {"t": "Chord: C four, E four \u2014 dotted quarter note.", "w": 9}, {"t": "Eighth rest.", "w": 2}]}, {"file": "Measure-012.mp3", "title": "Measure 12", "dur": 38.9, "sentences": [{"t": "Measure 12.", "w": 2}, {"t": "Forte \u2014 loud.", "w": 3}, {"t": "Phrase begins.", "w": 2}, {"t": "E five, dotted quarter note, finger five.", "w": 7}, {"t": "B four, eighth note.", "w": 4}, {"t": "Phrase begins.", "w": 2}, {"t": "G sharp three, sixteenth note, finger three.", "w": 7}, {"t": "A three, sixteenth note.", "w": 4}, {"t": "B three, sixteenth note.", "w": 4}, {"t": "A three, sixteenth note.", "w": 4}, {"t": "G sharp three, eighth note.", "w": 5}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}]}, {"file": "Measure-013.mp3", "title": "Measure 13", "dur": 36.84, "sentences": [{"t": "Measure 13.", "w": 2}, {"t": "C five, dotted quarter note.", "w": 5}, {"t": "Phrase ends.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "A four, eighth note.", "w": 4}, {"t": "Phrase begins.", "w": 2}, {"t": "A three, sixteenth note, finger five.", "w": 6}, {"t": "B three, sixteenth note.", "w": 4}, {"t": "C four, sixteenth note.", "w": 4}, {"t": "D four, sixteenth note.", "w": 4}, {"t": "E four, eighth note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}]}, {"file": "Measure-014.mp3", "title": "Measure 14", "dur": 34.83, "sentences": [{"t": "Measure 14.", "w": 2}, {"t": "E five, dotted quarter note.", "w": 5}, {"t": "B four, eighth note.", "w": 4}, {"t": "Phrase begins.", "w": 2}, {"t": "G sharp three, sixteenth note, finger three.", "w": 7}, {"t": "A three, sixteenth note.", "w": 4}, {"t": "B three, sixteenth note.", "w": 4}, {"t": "A three, sixteenth note.", "w": 4}, {"t": "G sharp three, eighth note.", "w": 5}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}]}, {"file": "Measure-015.mp3", "title": "Measure 15", "dur": 36.78, "sentences": [{"t": "Measure 15.", "w": 2}, {"t": "C five, dotted quarter note.", "w": 5}, {"t": "Phrase ends.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "A four, eighth note.", "w": 4}, {"t": "Phrase begins.", "w": 2}, {"t": "A three, sixteenth note, finger five.", "w": 6}, {"t": "B three, sixteenth note.", "w": 4}, {"t": "C four, sixteenth note.", "w": 4}, {"t": "D four, sixteenth note.", "w": 4}, {"t": "E four, eighth note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}]}, {"file": "Measure-016.mp3", "title": "Measure 16", "dur": 36.74, "sentences": [{"t": "Measure 16.", "w": 2}, {"t": "A five, dotted quarter note.", "w": 5}, {"t": "Accented.", "w": 1}, {"t": "E five, eighth note, finger two.", "w": 6}, {"t": "Phrase begins.", "w": 2}, {"t": "C sharp four, sixteenth note, finger three.", "w": 7}, {"t": "D four, sixteenth note.", "w": 4}, {"t": "E four, sixteenth note.", "w": 4}, {"t": "D four, sixteenth note.", "w": 4}, {"t": "C sharp four, eighth note.", "w": 5}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}]}, {"file": "Measure-017.mp3", "title": "Measure 17", "dur": 44.55, "sentences": [{"t": "Measure 17.", "w": 2}, {"t": "F five, dotted quarter note.", "w": 5}, {"t": "Phrase begins.", "w": 2}, {"t": "E five, eighth note.", "w": 4}, {"t": "Phrase ends.", "w": 2}, {"t": "Left hand changes to treble clef.", "w": 6}, {"t": "Phrase begins.", "w": 2}, {"t": "D four, sixteenth note, finger five.", "w": 6}, {"t": "E four, sixteenth note.", "w": 4}, {"t": "F four, sixteenth note.", "w": 4}, {"t": "G four, sixteenth note.", "w": 4}, {"t": "A four, eighth note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "G four, eighth note.", "w": 4}]}, {"file": "Measure-018.mp3", "title": "Measure 18", "dur": 35.77, "sentences": [{"t": "Measure 18.", "w": 2}, {"t": "Diminuendo e poco rall.", "w": 4}, {"t": "D five, eighth note.", "w": 4}, {"t": "C five, eighth note, finger three.", "w": 6}, {"t": "B four, eighth note.", "w": 4}, {"t": "A four, eighth note.", "w": 4}, {"t": "F four, eighth note, finger one.", "w": 6}, {"t": "E four, eighth note.", "w": 4}, {"t": "D four, eighth note.", "w": 4}, {"t": "D sharp four, eighth note.", "w": 5}]}, {"file": "Measure-019.mp3", "title": "Measure 19", "dur": 25.91, "sentences": [{"t": "Measure 19.", "w": 2}, {"t": "G sharp four, quarter note.", "w": 5}, {"t": "E five, quarter note, finger five.", "w": 6}, {"t": "E four, eighth note.", "w": 4}, {"t": "D natural four, eighth note.", "w": 5}, {"t": "C four, eighth note.", "w": 4}, {"t": "B three, eighth note.", "w": 4}]}, {"file": "Measure-020.mp3", "title": "Measure 20", "dur": 46.13, "sentences": [{"t": "Measure 20.", "w": 2}, {"t": "A tempo.", "w": 2}, {"t": "Piano.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "A four, sixteenth note, finger one.", "w": 6}, {"t": "Phrase ends.", "w": 2}, {"t": "B four, sixteenth note.", "w": 4}, {"t": "C five, sixteenth note.", "w": 4}, {"t": "B four, sixteenth note.", "w": 4}, {"t": "A four, eighth note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}, {"t": "Left hand changes to bass clef.", "w": 6}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}, {"t": "Phrase ends.", "w": 2}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}]}, {"file": "Measure-021.mp3", "title": "Measure 21", "dur": 38.53, "sentences": [{"t": "Measure 21.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "A four, sixteenth note.", "w": 4}, {"t": "B four, sixteenth note.", "w": 4}, {"t": "C five, sixteenth note.", "w": 4}, {"t": "D five, sixteenth note.", "w": 4}, {"t": "E five, eighth note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}]}, {"file": "Measure-022.mp3", "title": "Measure 22", "dur": 41.37, "sentences": [{"t": "Measure 22.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "D five, sixteenth note, finger one.", "w": 6}, {"t": "E five, sixteenth note.", "w": 4}, {"t": "F five, sixteenth note.", "w": 4}, {"t": "G five, sixteenth note.", "w": 4}, {"t": "A five, eighth note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}, {"t": "Crescendo.", "w": 1}, {"t": "Chord: A three, D four, F four \u2014 quarter note.", "w": 10}, {"t": "Chord: A three, D four, F four \u2014 quarter note.", "w": 10}]}, {"file": "Measure-023.mp3", "title": "Measure 23", "dur": 39.95, "sentences": [{"t": "Measure 23.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "A five, sixteenth note, finger one.", "w": 6}, {"t": "B five, sixteenth note.", "w": 4}, {"t": "C six, sixteenth note.", "w": 4}, {"t": "D six, sixteenth note.", "w": 4}, {"t": "E six, eighth note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}]}, {"file": "Measure-024.mp3", "title": "Measure 24", "dur": 31.53, "sentences": [{"t": "Measure 24.", "w": 2}, {"t": "Eighth rest.", "w": 2}, {"t": "Dolce.", "w": 1}, {"t": "B four, eighth note, finger two.", "w": 6}, {"t": "Staccato.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "B four, eighth note.", "w": 4}, {"t": "C five, eighth note.", "w": 4}, {"t": "Piano.", "w": 1}, {"t": "Chord: A three, D four, E four \u2014 quarter note.", "w": 10}, {"t": "Chord: A three, D four, E four \u2014 quarter note.", "w": 10}]}, {"file": "Measure-025.mp3", "title": "Measure 25", "dur": 23.47, "sentences": [{"t": "Measure 25.", "w": 2}, {"t": "A four, quarter note.", "w": 4}, {"t": "E five, quarter note.", "w": 4}, {"t": "Tied into the next measure.", "w": 5}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}]}, {"file": "Measure-026.mp3", "title": "Measure 26", "dur": 27.53, "sentences": [{"t": "Measure 26.", "w": 2}, {"t": "B four, eighth note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "B four, eighth note.", "w": 4}, {"t": "C five, eighth note.", "w": 4}, {"t": "Chord: A three, D four, E four \u2014 quarter note.", "w": 10}, {"t": "Chord: A three, D four, E four \u2014 quarter note.", "w": 10}]}, {"file": "Measure-027.mp3", "title": "Measure 27", "dur": 22.31, "sentences": [{"t": "Measure 27.", "w": 2}, {"t": "First ending.", "w": 2}, {"t": "A four, half note.", "w": 4}, {"t": "Phrase ends.", "w": 2}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}, {"t": "Repeat back to measure 12.", "w": 5}]}, {"file": "Measure-028.mp3", "title": "Measure 28", "dur": 38.93, "sentences": [{"t": "Measure 28.", "w": 2}, {"t": "Second ending.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "A four, sixteenth note.", "w": 4}, {"t": "B four, sixteenth note.", "w": 4}, {"t": "C five, sixteenth note.", "w": 4}, {"t": "B four, sixteenth note.", "w": 4}, {"t": "A four, eighth note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}]}, {"file": "Measure-029.mp3", "title": "Measure 29", "dur": 40.95, "sentences": [{"t": "Measure 29.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "D five, sixteenth note, finger one.", "w": 6}, {"t": "E five, sixteenth note.", "w": 4}, {"t": "F five, sixteenth note.", "w": 4}, {"t": "G five, sixteenth note.", "w": 4}, {"t": "A five, eighth note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}, {"t": "Crescendo.", "w": 1}, {"t": "Chord: A three, D four, F four \u2014 quarter note.", "w": 10}, {"t": "Chord: A three, D four, F four \u2014 quarter note.", "w": 10}]}, {"file": "Measure-030.mp3", "title": "Measure 30", "dur": 39.11, "sentences": [{"t": "Measure 30.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "A five, sixteenth note, finger one.", "w": 6}, {"t": "B five, sixteenth note.", "w": 4}, {"t": "C six, sixteenth note.", "w": 4}, {"t": "B five, sixteenth note.", "w": 4}, {"t": "A five, eighth note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}, {"t": "Chord: A three, C four, E four \u2014 quarter note.", "w": 10}]}, {"file": "Measure-031.mp3", "title": "Measure 31", "dur": 39.78, "sentences": [{"t": "Measure 31.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "D six, sixteenth note, finger one.", "w": 6}, {"t": "E six, sixteenth note.", "w": 4}, {"t": "F six, sixteenth note.", "w": 4}, {"t": "G six, sixteenth note.", "w": 4}, {"t": "A six, eighth note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}, {"t": "Chord: A three, D four, F four \u2014 quarter note.", "w": 10}, {"t": "Chord: A three, D four, F four \u2014 quarter note.", "w": 10}]}, {"file": "Measure-032.mp3", "title": "Measure 32", "dur": 50.76, "sentences": [{"t": "Measure 32.", "w": 2}, {"t": "Risoluto.", "w": 1}, {"t": "Forte.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "E four, sixteenth note.", "w": 4}, {"t": "D four, sixteenth note.", "w": 4}, {"t": "C four, sixteenth note.", "w": 4}, {"t": "B three, sixteenth note.", "w": 4}, {"t": "A three, eighth note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "E three, sixteenth note.", "w": 4}, {"t": "D three, sixteenth note.", "w": 4}, {"t": "C three, sixteenth note.", "w": 4}, {"t": "B two, sixteenth note.", "w": 4}, {"t": "A two, eighth note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}]}, {"file": "Measure-033.mp3", "title": "Measure 33", "dur": 16.66, "sentences": [{"t": "Measure 33.", "w": 2}, {"t": "Sforzando.", "w": 1}, {"t": "Chord: C five, A five \u2014 half note.", "w": 8}, {"t": "Fermata \u2014 hold.", "w": 3}, {"t": "Chord: A three, E four \u2014 half note.", "w": 8}, {"t": "Fermata \u2014 hold.", "w": 3}]}, {"file": "99-Closing.mp3", "title": "Closing summary", "dur": 42.04, "sentences": [{"t": "33 measures.", "w": 2}, {"t": "Playing order: measures 1 and 2; then measures 3 to 9, first ending measure 10, measures 3 to 9 again, second ending measure 11; then measures 12 to 26, first ending measure 27, measures 12 to 26 again, second ending measure 28; then measures 29 to 33.", "w": 47}, {"t": "Not carried: the beaming of note groups; the edition's subtitle, Arabeske, and the collection line, 25 Etudes faciles; and the source file's playback tempo, quarter note equals 152, which is playback metadata, not a printed marking.", "w": 36}]}, {"file": "Full-Piece.mp3", "title": "The whole piece \u2014 full recording", "dur": 1177.12, "full": true, "sentences": []}], "sectionSum": 1177.13, "fullDur": 1177.12};
+const ITEMS = DATA.items;
+
+const audio = document.getElementById('audio');
+const live = document.getElementById('live');
+const nowPlaying = document.getElementById('nowPlaying');
+const posText = document.getElementById('posText');
+const seek = document.getElementById('seek');
+const rateText = document.getElementById('rateText');
+const btnPlay = document.getElementById('btnPlay');
+const btnVoice = document.getElementById('btnVoice');
+const btnResume = document.getElementById('btnResume');
+const raTitle = document.getElementById('raTitle');
+const raBody = document.getElementById('raBody');
+const raPanel = document.getElementById('readAlongPanel');
+const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+const LS_KEY = 'burgmuellerArabesquePlayerV1';
+let cur = -1;              // index into ITEMS, -1 = nothing loaded
+let rateIdx = 2;           // 1x
+let voiceOn = false;
+let recog = null;
+let curSentence = -1;      // highlighted sentence within rendered read-along
+let raSection = -2;        // section whose sentences are currently rendered
+
+// Start offset of each section inside the full recording (concatenation).
+const OFFSETS = [];
+const FULL_SCALE = DATA.sectionSum > 0 ? DATA.fullDur / DATA.sectionSum : 1;
+(function () { let acc = 0; for (let i = 0; i < ITEMS.length - 1; i++) { OFFSETS.push(acc); acc += ITEMS[i].dur * FULL_SCALE; } })();
+
+function item() { return cur >= 0 ? ITEMS[cur] : null; }
+function isFull() { const it = item(); return !!(it && it.full); }
+function announce(msg) { live.textContent = ''; setTimeout(() => { live.textContent = msg; }, 40); }
+function speak(msg) {
+  if (!voiceOn || !('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(msg);
+  u.rate = 1.05;
+  window.speechSynthesis.speak(u);
+}
+function fmt(sec) {
+  if (!isFinite(sec) || sec == null) return '0:00';
+  sec = Math.max(0, Math.round(sec));
+  return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+}
+function savePos() {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify({ idx: cur, time: audio.currentTime || 0, rate: RATES[rateIdx] }));
+  } catch (e) {}
+}
+function markCurrent() {
+  document.querySelectorAll('.track').forEach(b => b.removeAttribute('aria-current'));
+  if (cur >= 0) {
+    const el = document.querySelector('.track[data-idx="' + cur + '"]');
+    if (el) el.setAttribute('aria-current', 'true');
+  }
+}
+function renderReadAlong(sectionIdx, heading) {
+  raSection = sectionIdx;
+  curSentence = -1;
+  const sec = ITEMS[sectionIdx];
+  raTitle.textContent = heading || sec.title;
+  raBody.innerHTML = '';
+  sec.sentences.forEach((s, i) => {
+    const span = document.createElement('span');
+    span.className = 'ra-sent';
+    span.dataset.i = i;
+    span.textContent = s.t + ' ';
+    raBody.appendChild(span);
+  });
+}
+function highlightSentence(frac) {
+  // frac: 0..1 progress through the section whose sentences are rendered.
+  const sec = ITEMS[raSection];
+  if (!sec || !sec.sentences.length) return;
+  const totalWords = sec.sentences.reduce((a, s) => a + s.w, 0);
+  let target = sec.sentences.length - 1, acc = 0;
+  for (let i = 0; i < sec.sentences.length; i++) {
+    acc += sec.sentences[i].w / totalWords;
+    if (frac < acc) { target = i; break; }
+  }
+  if (target === curSentence) return;
+  curSentence = target;
+  raBody.querySelectorAll('.cur').forEach(el => el.classList.remove('cur'));
+  const el = raBody.querySelector('.ra-sent[data-i="' + target + '"]');
+  if (el) {
+    el.classList.add('cur');
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+  }
+}
+function updateReadAlong() {
+  if (cur < 0 || !audio.duration) return;
+  if (isFull()) {
+    const t = audio.currentTime;
+    let s = ITEMS.length - 2;
+    for (let i = 0; i < OFFSETS.length; i++) {
+      if (t >= OFFSETS[i] && (i === OFFSETS.length - 1 || t < OFFSETS[i + 1])) { s = i; break; }
+    }
+    if (s !== raSection) renderReadAlong(s, 'The whole piece — now in: ' + ITEMS[s].title);
+    const within = (t - OFFSETS[s]) / (ITEMS[s].dur * FULL_SCALE);
+    highlightSentence(Math.max(0, Math.min(1, within)));
+  } else {
+    highlightSentence(audio.currentTime / audio.duration);
+  }
+}
+function load(i, autoplay, startAt) {
+  if (i < 0 || i >= ITEMS.length) return;
+  cur = i;
+  const it = item();
+  audio.src = 'audio/' + it.file;
+  audio.playbackRate = RATES[rateIdx];
+  markCurrent();
+  nowPlaying.textContent = it.title + ' (' + fmt(it.dur) + ')';
+  document.title = it.title + ' — Spoken Music Player';
+  announce('Now playing: ' + it.title + '. Section ' + (i + 1) + ' of ' + ITEMS.length + '.');
+  if (it.full) renderReadAlong(0, 'The whole piece — now in: ' + ITEMS[0].title);
+  else renderReadAlong(i);
+  const onMeta = () => {
+    if (startAt) audio.currentTime = startAt;
+    audio.removeEventListener('loadedmetadata', onMeta);
+  };
+  audio.addEventListener('loadedmetadata', onMeta);
+  if (autoplay) { audio.play().catch(() => {}); btnPlay.textContent = 'Pause'; }
+  savePos();
+}
+function step(dir) {
+  if (cur < 0) { load(dir > 0 ? 0 : ITEMS.length - 1, true); return true; }
+  const n = cur + dir;
+  if (n < 0) { announce('That is the start of the piece.'); return false; }
+  if (n >= ITEMS.length) { announce('That is the end of the piece.'); return false; }
+  load(n, true);
+  speak(item().title);
+  return true;
+}
+btnPlay.addEventListener('click', () => {
+  if (cur < 0) { load(0, true); btnPlay.textContent = 'Pause'; return; }
+  if (audio.paused) { audio.play().catch(() => {}); btnPlay.textContent = 'Pause'; }
+  else { audio.pause(); btnPlay.textContent = 'Play'; }
+});
+document.getElementById('btnNext').addEventListener('click', () => { step(1); });
+document.getElementById('btnPrev').addEventListener('click', () => { step(-1); });
+document.getElementById('btnBack').addEventListener('click', () => { audio.currentTime = Math.max(0, audio.currentTime - 15); });
+document.getElementById('btnFwd').addEventListener('click', () => { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 15); });
+document.getElementById('btnRestart').addEventListener('click', () => { if (cur >= 0) { audio.currentTime = 0; audio.play().catch(() => {}); } });
+document.getElementById('btnFull').addEventListener('click', () => { load(ITEMS.length - 1, true); speak('The whole piece.'); });
+function setRate(i) {
+  rateIdx = Math.max(0, Math.min(RATES.length - 1, i));
+  audio.playbackRate = RATES[rateIdx];
+  rateText.textContent = RATES[rateIdx] + '×';
+  announce('Speed ' + RATES[rateIdx] + ' times');
+  savePos();
+}
+document.getElementById('btnSlower').addEventListener('click', () => setRate(rateIdx - 1));
+document.getElementById('btnFaster').addEventListener('click', () => setRate(rateIdx + 1));
+audio.addEventListener('timeupdate', () => {
+  if (cur < 0) return;
+  if (document.activeElement !== seek && audio.duration) {
+    seek.value = (audio.currentTime / audio.duration) * 100;
+  }
+  posText.textContent = fmt(audio.currentTime) + ' of ' + fmt(audio.duration) + ' — ' + item().title + ' (section ' + (cur + 1) + ' of ' + ITEMS.length + ')';
+  updateReadAlong();
+  if (Math.floor(audio.currentTime) % 5 === 0) savePos();
+});
+seek.addEventListener('input', () => {
+  if (audio.duration) audio.currentTime = (seek.value / 100) * audio.duration;
+});
+audio.addEventListener('ended', () => {
+  if (cur >= 0 && cur < ITEMS.length - 1) { load(cur + 1, true); }
+  else { btnPlay.textContent = 'Play'; announce('End of the piece.'); speak('End of the piece.'); }
+});
+audio.addEventListener('pause', () => { btnPlay.textContent = 'Play'; savePos(); });
+audio.addEventListener('play', () => { btnPlay.textContent = 'Pause'; });
+
+// Section list — one button per section, plus the full recording at the end.
+function buildList(containerId, indexes) {
+  const wrap = document.getElementById(containerId);
+  indexes.forEach(i => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'track';
+    b.dataset.idx = i;
+    b.textContent = ITEMS[i].title + ' (' + fmt(ITEMS[i].dur) + ')';
+    b.addEventListener('click', () => { load(i, true); });
+    wrap.appendChild(b);
+  });
+}
+buildList('sectionList', ITEMS.map((_, i) => i).filter(i => !ITEMS[i].full));
+buildList('fullList', [ITEMS.length - 1]);
+
+// Read-along display controls.
+const sizeBtns = { std: document.getElementById('btnSizeStd'), large: document.getElementById('btnSizeLarge'), xl: document.getElementById('btnSizeXL') };
+function setSize(name) {
+  raBody.classList.remove('size-large', 'size-xl');
+  if (name !== 'std') raBody.classList.add('size-' + name);
+  Object.keys(sizeBtns).forEach(k => {
+    sizeBtns[k].setAttribute('aria-pressed', k === name ? 'true' : 'false');
+    sizeBtns[k].textContent = 'Text size: ' + (k === 'std' ? 'standard' : k === 'large' ? 'large' : 'extra large') + (k === name ? ' (on)' : '');
+  });
+  announce('Read-along text size: ' + (name === 'std' ? 'standard' : name === 'large' ? 'large' : 'extra large') + '.');
+}
+sizeBtns.std.addEventListener('click', () => setSize('std'));
+sizeBtns.large.addEventListener('click', () => setSize('large'));
+sizeBtns.xl.addEventListener('click', () => setSize('xl'));
+const btnContrast = document.getElementById('btnContrast');
+btnContrast.addEventListener('click', () => {
+  const dark = raPanel.classList.toggle('dark');
+  btnContrast.setAttribute('aria-pressed', dark ? 'true' : 'false');
+  btnContrast.textContent = 'Light text on dark background: ' + (dark ? 'on' : 'off');
+  announce('Read-along panel: ' + (dark ? 'light text on dark background.' : 'dark text on light background.'));
+});
+
+// Resume.
+try {
+  const saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+  if (saved && ITEMS[saved.idx]) {
+    btnResume.hidden = false;
+    btnResume.textContent = 'Resume: ' + ITEMS[saved.idx].title + (saved.time ? ', at ' + fmt(saved.time) : '');
+    btnResume.addEventListener('click', () => {
+      const ri = RATES.indexOf(saved.rate); if (ri >= 0) setRate(ri);
+      load(saved.idx, true, saved.time || 0);
+      btnResume.hidden = true;
+    });
+  }
+} catch (e) {}
+
+// Voice control (proven pattern, adapted commands).
+const NUMWORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30 };
+function parseNum(w) { if (/^\d+$/.test(w)) return parseInt(w, 10); const parts = w.split(/\s+/); if (parts.length === 2 && NUMWORDS[parts[0]] && NUMWORDS[parts[1]]) return NUMWORDS[parts[0]] + NUMWORDS[parts[1]]; return NUMWORDS[w] || null; }
+function handleCommand(raw) {
+  const cmd = raw.toLowerCase().trim();
+  let m;
+  if ((m = cmd.match(/measure\s+(\d+|[a-z]+(?:\s+[a-z]+)?)/))) {
+    const n = parseNum(m[1]);
+    if (n !== null && n >= 1 && n <= 33) { load(n, true); speak(ITEMS[n].title); }  // ITEMS[0]=Introduction, so Measure n is ITEMS[n]
+    else speak('I could not find that measure.');
+    return;
+  }
+  if (/\b(introduction|intro|header)\b/.test(cmd)) { load(0, true); speak('Introduction.'); return; }
+  if (/\bclosing\b/.test(cmd)) { load(ITEMS.length - 2, true); speak('Closing summary.'); return; }
+  if (/\b(whole piece|full piece|entire piece)\b/.test(cmd)) { load(ITEMS.length - 1, true); speak('The whole piece.'); return; }
+  if (/\bnext\b/.test(cmd)) { if (!step(1)) speak('That is the end of the piece.'); return; }
+  if (/\b(previous|last section|prev)\b/.test(cmd)) { if (!step(-1)) speak('That is the start of the piece.'); return; }
+  if (/\b(back|rewind)\b/.test(cmd)) { audio.currentTime = Math.max(0, audio.currentTime - 15); speak('Back 15 seconds.'); return; }
+  if (/\b(forward|skip ahead)\b/.test(cmd)) { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 15); speak('Forward 15 seconds.'); return; }
+  if (/\bfaster\b/.test(cmd)) { setRate(rateIdx + 1); speak('Speed ' + RATES[rateIdx] + ' times.'); return; }
+  if (/\bslower\b/.test(cmd)) { setRate(rateIdx - 1); speak('Speed ' + RATES[rateIdx] + ' times.'); return; }
+  if (/\b(where am i|what'?s playing|what is playing)\b/.test(cmd)) { speak(cur >= 0 ? ('You are listening to ' + item().title + ', at ' + fmt(audio.currentTime) + ' of ' + fmt(audio.duration) + '.') : 'Nothing is playing yet.'); return; }
+  if (/\b(restart|start over)\b/.test(cmd)) { audio.currentTime = 0; audio.play().catch(() => {}); return; }
+  if (/\b(pause|stop)\b/.test(cmd)) { audio.pause(); return; }
+  if (/\b(play|resume|start)\b/.test(cmd)) { if (cur < 0) load(0, true); else audio.play().catch(() => {}); return; }
+}
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) {
+  btnVoice.disabled = true;
+  btnVoice.textContent = 'Voice control not available in this browser';
+  document.getElementById('voiceNote').textContent = 'Voice control needs Chrome or Edge — this browser does not offer it. Every control still works with the buttons and the list below.';
+} else {
+  btnVoice.addEventListener('click', () => {
+    if (voiceOn) {
+      voiceOn = false;
+      btnVoice.setAttribute('aria-pressed', 'false');
+      btnVoice.textContent = 'Voice control: off';
+      if (recog) recog.stop();
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      announce('Voice control off.');
+      return;
+    }
+    voiceOn = true;
+    btnVoice.setAttribute('aria-pressed', 'true');
+    btnVoice.textContent = 'Voice control: on';
+    recog = new SR();
+    recog.continuous = true;
+    recog.interimResults = false;
+    recog.lang = 'en-US';
+    recog.onresult = (ev) => {
+      const last = ev.results[ev.results.length - 1];
+      if (last && last.isFinal) handleCommand(last[0].transcript);
+    };
+    recog.onend = () => { if (voiceOn) { try { recog.start(); } catch (e) {} } };
+    recog.onerror = (ev) => {
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+        voiceOn = false;
+        btnVoice.setAttribute('aria-pressed', 'false');
+        btnVoice.textContent = 'Voice control: off';
+        announce('The microphone is blocked, so voice control turned off. The buttons still work.');
+      }
+    };
+    try { recog.start(); } catch (e) {}
+    announce('Voice control on. Say a command, like: measure 12.');
+    speak('Voice control on.');
+  });
+}
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target.isContentEditable) return;
+  const k = e.key.toLowerCase();
+  if (k === 'k') { e.preventDefault(); btnPlay.click(); }
+  else if (k === 'n') { e.preventDefault(); step(1); }
+  else if (k === 'p') { e.preventDefault(); step(-1); }
+  else if (k === 'j') { e.preventDefault(); audio.currentTime = Math.max(0, audio.currentTime - 15); }
+  else if (k === 'l') { e.preventDefault(); audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 15); }
+});
+</script>
+</body>
+</html>
